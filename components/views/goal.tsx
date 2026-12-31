@@ -143,24 +143,32 @@ export function GoalStatus({
   rows,
   money,
   edit,
+  bonus,
 }: {
   goal: ViewGoal;
   rows: Expense[];
   money: Money;
   edit: () => void;
+  bonus: number;
 }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  const { spent, remaining, reset, pace } = goalProgress(now, goal, rows);
+  const { spent, remaining, reset, pace } = goalProgress(
+    now,
+    goal,
+    rows,
+    bonus,
+  );
+  const budget = goal.amount + bonus;
   const resetDate = reset.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
   });
-  const percent = Math.min(100, Math.max(0, (spent / goal.amount) * 100));
+  const percent = Math.min(100, Math.max(0, (spent / budget) * 100));
   return (
     <section className="panel goal-status" aria-label="Current view goal">
       <div className="goal-progress">
@@ -175,7 +183,7 @@ export function GoalStatus({
             <Pencil size={12} />
           </button>
           <span className="text-xs text-muted-foreground">
-            Resets {resetDate}
+            {bonus > 0 && "+" + money(bonus) + " bonus · "}Resets {resetDate}
           </span>
         </div>
         <div
@@ -183,7 +191,7 @@ export function GoalStatus({
           role="progressbar"
           aria-label="Goal used"
           aria-valuenow={Math.round(percent)}
-          aria-valuetext={money(spent) + " spent of " + money(goal.amount)}
+          aria-valuetext={money(spent) + " spent of " + money(budget)}
         >
           <div
             style={{ width: percent + "%" }}
@@ -192,7 +200,7 @@ export function GoalStatus({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1 text-sm">
           <span>
-            {money(spent)} of {money(goal.amount)} spent
+            {money(spent)} of {money(budget)} spent
           </span>
           <strong
             className={remaining < 0 ? "text-red-700" : "text-emerald-700"}

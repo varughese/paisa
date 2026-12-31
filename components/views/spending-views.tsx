@@ -1,12 +1,5 @@
-import { memo, useMemo, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pencil,
-  Plus,
-  Target,
-  X,
-} from "lucide-react";
+import { memo, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Expenses, type Money } from "@/components/pace/expenses";
 import { monthLabel } from "@/components/pace/calendar";
@@ -23,33 +16,25 @@ import {
   type Expense,
 } from "@/lib/pace";
 import {
-  accountKey,
   categoryKey,
-  categoryOptions,
   groupTotals,
-  starterView,
-  viewRows,
-  type SpendingView,
+  type CategoryOption,
   type ViewGoal,
 } from "@/lib/spending-views";
-import type { LunchMoneyCategory } from "@/lib/lunch-money-client";
 import { SpendingChart } from "./chart";
-import { GoalStatus, GoalEditor } from "./goal";
-import { ViewEditor } from "./editor";
+import { GoalStatus } from "./goal";
 import "./views.css";
 
-type Preferences = {
-  views: SpendingView[];
-  selected: string;
-  allGoal?: ViewGoal;
-};
 type Mode = "month" | "week" | "day";
 type Props = {
   demo: boolean;
   rows: Expense[];
   goalRows: Expense[];
-  catalog: LunchMoneyCategory[];
-  store: string;
+  options: CategoryOption[];
+  controls: ReactNode;
+  goal?: ViewGoal;
+  bonus: number;
+  editGoal: () => void;
   money: Money;
   unit: number;
   currency: string;
@@ -80,10 +65,13 @@ function weekLabel(key: string) {
 
 export const SpendingViews = memo(function SpendingViews({
   demo,
-  rows,
-  goalRows,
-  catalog,
-  store,
+  rows: included,
+  goalRows: currentExpenses,
+  options,
+  controls,
+  goal,
+  bonus,
+  editGoal,
   money,
   unit,
   currency,
@@ -92,31 +80,8 @@ export const SpendingViews = memo(function SpendingViews({
   setLast,
   onSelect,
 }: Props) {
-  const options = useMemo(
-    () => categoryOptions(rows, catalog),
-    [rows, catalog],
-  );
-  const accounts = useMemo(
-    () =>
-      new Map(
-        rows.map((row) => [
-          accountKey(row),
-          row.accountName ?? accountKey(row),
-        ]),
-      ),
-    [rows],
-  );
-  const [prefs, setPrefs] = useState<Preferences>(() => {
-    const saved = localStorage.getItem(store);
-    if (saved) return JSON.parse(saved);
-    const initial = starterView(options);
-    return { views: initial ? [initial] : [], selected: initial?.id ?? "" };
-  });
   const current = today.slice(0, 7);
   const currentWeek = cycleKey(cycleStart(today), "week");
-  const selected = prefs.views.find((v) => v.id === prefs.selected);
-  const goal = selected ? selected.goal : prefs.allGoal;
-  const [editor, setEditor] = useState<"new" | "edit" | "goal" | null>(null);
   const [month, setMonth] = useState(last);
   const [mode, setMode] = useState<Mode>(goal?.interval ?? "month");
   const [weekOffset, setWeekOffset] = useState(0);
@@ -128,7 +93,6 @@ export const SpendingViews = memo(function SpendingViews({
   const lastWeek = shiftCycle(currentWeek, weekOffset);
   const firstWeek = shiftCycle(lastWeek, -11);
   const activeWeek = week || lastWeek;
-  const edit = editor === "edit" ? selected : undefined;
   function changeMode(next: Mode) {
     if (next === "week" || weekly) {
       setWeekOffset(0);
@@ -139,33 +103,6 @@ export const SpendingViews = memo(function SpendingViews({
     setMode(next);
     setDay("");
   }
-  function persist(next: Preferences) {
-    localStorage.setItem(store, JSON.stringify(next));
-    setPrefs(next);
-    const nextGoal = next.selected
-      ? next.views.find((v) => v.id === next.selected)?.goal
-      : next.allGoal;
-    changeMode(nextGoal?.interval ?? "month");
-    setLast(current);
-    setMonth(current);
-    setFocus("");
-    setEditor(null);
-  }
-  function saveGoal(next?: ViewGoal) {
-    if (selected)
-      persist({
-        ...prefs,
-        views: prefs.views.map((v) =>
-          v === selected ? { ...v, goal: next } : v,
-        ),
-      });
-    else persist({ ...prefs, allGoal: next });
-  }
-  const currentExpenses = useMemo(
-    () => viewRows(goalRows, selected),
-    [goalRows, selected],
-  );
-  const included = useMemo(() => viewRows(rows, selected), [rows, selected]);
   const focused = focus
     ? included.filter((r) => categoryKey(r) === focus)
     : included;
@@ -265,42 +202,15 @@ export const SpendingViews = memo(function SpendingViews({
     <main className="wrap views">
       <div className="intro">
         <h1>Spending views</h1>
-        <Button onClick={() => setEditor("new")}>
-          <Plus />
-          New view
-        </Button>
       </div>
-      <div className="view-switcher">
-        {[{ id: "", name: "All spending" }, ...prefs.views].map((v) => (
-          <button
-            key={v.id}
-            aria-pressed={v.id === (selected?.id ?? "")}
-            onClick={() => persist({ ...prefs, selected: v.id })}
-          >
-            {v.name}
-          </button>
-        ))}
-        <div className="view-actions">
-          {!goal && (
-            <button onClick={() => setEditor("goal")}>
-              <Target size={15} />
-              Set goal
-            </button>
-          )}
-          {selected && (
-            <button className="edit-view" onClick={() => setEditor("edit")}>
-              <Pencil size={13} />
-              Edit view
-            </button>
-          )}
-        </div>
-      </div>
+      {controls}
       {goal && (
         <GoalStatus
           goal={goal}
           rows={currentExpenses}
           money={money}
-          edit={() => setEditor("goal")}
+          edit={editGoal}
+          bonus={bonus}
         />
       )}
       <div className="reports">
@@ -419,44 +329,10 @@ export const SpendingViews = memo(function SpendingViews({
         </section>
       </div>
       <Expenses
-        key={JSON.stringify([prefs.selected, timeframe, focus])}
+        key={JSON.stringify([timeframe, focus])}
         rows={shown}
         {...{ today, money, onSelect }}
       />
-      {editor === "goal" && (
-        <GoalEditor
-          {...{ goal, unit, currency }}
-          name={selected?.name ?? "All spending"}
-          onClose={() => setEditor(null)}
-          onSave={saveGoal}
-        />
-      )}
-      {(editor === "edit" || editor === "new") && (
-        <ViewEditor
-          {...{ unit, currency }}
-          initial={edit}
-          options={options}
-          accounts={accounts}
-          names={prefs.views.filter((v) => v !== edit).map((v) => v.name)}
-          onClose={() => setEditor(null)}
-          onDelete={() =>
-            persist({
-              ...prefs,
-              views: prefs.views.filter((v) => v !== edit),
-              selected: "",
-            })
-          }
-          onSave={(v) =>
-            persist({
-              ...prefs,
-              views: edit
-                ? prefs.views.map((old) => (old === edit ? v : old))
-                : [...prefs.views, v],
-              selected: v.id,
-            })
-          }
-        />
-      )}
     </main>
   );
 });

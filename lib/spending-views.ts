@@ -1,9 +1,10 @@
-import type { Expense, Interval } from "./pace";
+import type { Bonus, Expense, Interval, Plan } from "./pace";
 import type { LunchMoneyCategory } from "./lunch-money-client";
 
 export type ViewGoal = { interval: Interval; amount: number };
 
 export type SpendingView = {
+  bonuses?: Bonus[];
   goal?: ViewGoal;
   id: string;
   name: string;
@@ -84,4 +85,32 @@ export function groupTotals(rows: Expense[], key: (item: Expense) => string) {
     sums.set(id, (sums.get(id) ?? 0) + row.amount);
   }
   return sums;
+}
+
+export type ViewPreferences = {
+  views: SpendingView[];
+  selected: string;
+  allGoal?: ViewGoal;
+};
+
+export function viewPlan(
+  base: Plan,
+  view: SpendingView | undefined,
+  cycle: string,
+): Plan {
+  if (!view) return base;
+  const goal = view.goal;
+  return {
+    ...base,
+    interval: goal?.interval ?? "month",
+    goals: goal?.interval === "month" ? { [cycle]: goal.amount } : {},
+    weeklyGoals: goal?.interval === "week" ? { [cycle]: goal.amount } : {},
+    bonuses: view.bonuses ?? [],
+    // A named view has its own explicit filters, including categories
+    // that might be excluded from the general budget.
+    excluded: [],
+    pending: true,
+    recurring: true,
+    entries: viewRows(base.entries, view),
+  };
 }

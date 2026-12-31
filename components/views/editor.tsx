@@ -22,6 +22,7 @@ function toggle(keys: string[], items: string[]) {
 }
 
 export function ViewEditor({
+  loading,
   initial,
   unit,
   currency,
@@ -32,6 +33,7 @@ export function ViewEditor({
   onDelete,
   onClose,
 }: {
+  loading: boolean;
   initial?: SpendingView;
   unit: number;
   currency: string;
@@ -87,7 +89,7 @@ export function ViewEditor({
         <DialogDescription>
           {deleting
             ? `Remove “${initial?.name}” from this browser? Your transactions will stay untouched.`
-            : "Only selected categories appear in this view. Your pace settings stay the same."}
+            : "Select the categories to track together in Overview and Views. This goal only applies to this view."}
         </DialogDescription>
         {deleting ? (
           <div className="flex justify-end gap-2">
@@ -210,6 +212,11 @@ export function ViewEditor({
                 )}
               </div>
             </section>
+            {loading && (
+              <p role="status" className="text-xs text-muted-foreground">
+                Loading categories and accounts…
+              </p>
+            )}
             <details>
               <summary className="cursor-pointer font-medium">
                 Accounts ·{" "}

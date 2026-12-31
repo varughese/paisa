@@ -252,6 +252,7 @@
 }
 .view-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-left: auto;
 }
@@ -260,12 +261,12 @@
   align-items: center;
   gap: 6px;
 }
-.view-actions button:first-child:not(.edit-view) {
+.view-actions .new-view {
   color: #0e6041;
   border: 1px solid #c5e3d3;
   background: white;
 }
-.view-actions button:first-child:not(.edit-view):hover {
+.view-actions .new-view:hover {
   background: #edf9f4;
 }
 .goal-status {

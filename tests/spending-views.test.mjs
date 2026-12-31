@@ -5,9 +5,16 @@ import {
   groupTotals,
   starterView,
   viewRows,
+  viewPlan,
   categoryKey,
 } from "../lib/spending-views.ts";
-import { fromLunchMoney, goalProgress } from "../lib/pace.ts";
+import {
+  calendarDays,
+  emptyPlan,
+  fromLunchMoney,
+  goalProgress,
+  visibleExpenses,
+} from "../lib/pace.ts";
 
 const lunch = {
   id: 1,
@@ -162,4 +169,57 @@ test("January starts a fresh month without cutting a weekly view short", () => {
   assert.equal(week.spent, 2750);
   assert.equal(month.spent, 750);
   assert.equal(week.reset.getTime(), new Date(2027, 0, 4).getTime());
+});
+
+test("Overview and charts use the same scoped weekly goal, account and bonus", () => {
+  const now = new Date(2026, 11, 13, 12);
+  const base = {
+    ...emptyPlan,
+    goals: { "2026-12": 300000 },
+    excluded: ["Dining"],
+    bonuses: [{ id: "all", date: "2026-12-10", amount: 9999, label: "All" }],
+    entries: [
+      { ...rows[0], local: true, amount: 100, id: "manual" },
+      { ...rows[2], local: true, amount: 9000, id: "other" },
+    ],
+  };
+  const view = {
+    id: "meals",
+    name: "Meals",
+    categories: ["2", "3"],
+    accounts: ["plaid:1"],
+    goal: { interval: "week", amount: 14000 },
+    bonuses: [{ id: "run", date: "2026-12-10", amount: 2000, label: "Run" }],
+  };
+  const plan = viewPlan(base, view, "2026-12-07");
+  const expenses = visibleExpenses(viewRows(rows, view), plan, "2026-12-13");
+  const days = calendarDays("2026-12", now, plan, expenses);
+  const progress = goalProgress(now, view.goal, expenses, 2000);
+  assert.equal(plan.interval, "week");
+  assert.equal(progress.spent, 1450);
+  assert.equal(progress.remaining, 14550);
+  assert.equal(days[9].amount, 1675);
+  assert.equal(days[9].added, 2000);
+  assert.equal(days[12].balance, progress.pace.available);
+  assert.equal(viewPlan(base, undefined, "2026-12"), base);
+  assert.equal(base.entries.length, 2);
+  assert.deepEqual(base.excluded, ["Dining"]);
+});
+
+test("a saved view without a goal never borrows the main allowance or bonuses", () => {
+  const plan = viewPlan(
+    {
+      ...emptyPlan,
+      weeklyGoals: { "2026-12-07": 5000 },
+      goals: { "2026-12": 20000 },
+      bonuses: [
+        { id: "bonus", label: "Run", date: "2026-12-10", amount: 1000 },
+      ],
+    },
+    { id: "coffee", name: "Coffee", categories: ["2"], accounts: [] },
+    "2026-12",
+  );
+  assert.deepEqual(plan.goals, {});
+  assert.deepEqual(plan.weeklyGoals, {});
+  assert.deepEqual(plan.bonuses, []);
 });

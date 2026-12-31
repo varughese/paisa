@@ -53,6 +53,7 @@ import {
   shiftMonth,
   total,
   visibleExpenses,
+  type Bonus,
   type Expense,
   type Plan,
 } from "@/lib/pace";
@@ -60,6 +61,15 @@ import { demoExpenses } from "@/lib/pace-demo";
 import { Calendar, monthLabel } from "./calendar";
 import { Expenses, Keypad } from "./expenses";
 import { Bonuses, BonusList } from "./bonuses";
+import {
+  accountKey,
+  categoryOptions,
+  starterView,
+  viewPlan,
+  viewRows,
+  type ViewPreferences,
+} from "@/lib/spending-views";
+import { ViewControls, type Editor } from "@/components/views/view-controls";
 import { SpendingViews } from "@/components/views/spending-views";
 import { Landscape } from "./landscape";
 import "./pace.css";
@@ -185,9 +195,28 @@ function Tracker({
     [fmt, unit],
   );
   const store = "paisa:pace:" + (user?.account_id ?? "demo") + ":" + currency;
-  const [plan, setPlan] = useState<Plan>(() => {
+  const viewStore = store + ":views";
+  const [savedViews, setSavedViews] = useState<ViewPreferences | null>(() =>
+    JSON.parse(localStorage.getItem(viewStore) ?? "null"),
+  );
+  const [editor, setEditor] = useState<Editor>(null);
+  const editing = editor === "new" || editor === "edit";
+  const scope = savedViews?.views.find(
+    (item) => item.id === savedViews.selected,
+  );
+  const [basePlan, setPlan] = useState<Plan>(() => {
+    // Keep the existing Overview budget when both screens had an all-spending goal.
     const saved = localStorage.getItem(store);
     if (saved) return { ...emptyPlan, ...JSON.parse(saved) };
+    const legacy = savedViews?.allGoal;
+    if (legacy)
+      return {
+        ...emptyPlan,
+        interval: legacy.interval,
+        [legacy.interval === "week" ? "weeklyGoals" : "goals"]: {
+          [cycleKey(now, legacy.interval)]: legacy.amount,
+        },
+      };
     return user
       ? emptyPlan
       : { ...emptyPlan, goals: { [shiftMonth(current, -2)]: 165000 } };
@@ -195,15 +224,21 @@ function Tracker({
   function save(next: Plan, close = true) {
     localStorage.setItem(store, JSON.stringify(next));
     setPlan(next);
-    if (close) setView(null);
+    if (close) setModal(null);
   }
-  const [view, setView] = useState<View>(null);
+  const [modal, setModal] = useState<View>(null);
   const [selected, setSelected] = useState<Expense>();
   const [date, setDate] = useState("");
   const [past, setPast] = useState("");
-  const { interval } = plan;
+  const interval = scope
+    ? (scope.goal?.interval ?? "month")
+    : basePlan.interval;
   const weekly = interval === "week";
   const cycle = cycleKey(now, interval);
+  const plan = useMemo(
+    () => viewPlan(basePlan, scope, cycle),
+    [basePlan, scope, cycle],
+  );
   const start = dateKey(cycleStart(cycle));
   const goals = goalsFor(plan);
   const firstGoal = Object.keys(goals).sort()[0]?.slice(0, 7);
@@ -216,9 +251,7 @@ function Tracker({
   const month = past >= first && past < current ? past : current;
   // Acquire the whole week touching the first of the month for the calendar.
   const firstCycle = cycleKey(monthStart(first), interval);
-  const liveStart = dateKey(
-    cycleStart(cycleKey(monthStart(current), views ? "week" : interval)),
-  );
+  const liveStart = dateKey(cycleStart(cycleKey(monthStart(current), "week")));
   const [showHistory, setShowHistory] = useState(false);
   const [lastMonth, setLastMonth] = useState("");
   const last = lastMonth || current;
@@ -232,7 +265,7 @@ function Tracker({
       ? today
       : dateKey(new Date(monthStart(shiftMonth(last, 1)).getTime() - 1));
   const catalog = useSWR(
-    views && token ? ["categories", token] : null,
+    token ? ["categories", token] : null,
     ([, key]) => fetchCategories(key),
     options,
   );
@@ -248,7 +281,7 @@ function Tracker({
     refreshInterval: 300000,
   });
   const reports = useSWR(
-    views && token
+    (views || editing) && token
       ? [
           "pace",
           token,
@@ -262,25 +295,26 @@ function Tracker({
     options,
   );
   const reportRows = useMemo(() => {
-    if (!views) return [];
+    if (!views && !editing) return [];
     const source = user
       ? [
           ...(reports.data ?? []),
           ...(last === current ? (live.data ?? []) : []),
         ]
       : demo;
-    return [...plan.entries, ...source]
+    return [...basePlan.entries, ...source]
       .filter((row) => row.date >= rangeStart && row.date <= rangeEnd)
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [
     views,
+    editing,
     user,
     reports.data,
     live.data,
     last,
     current,
     demo,
-    plan.entries,
+    basePlan.entries,
     rangeStart,
     rangeEnd,
   ]);
@@ -300,29 +334,87 @@ function Tracker({
     () => [...(live.data ?? demo), ...(history.data ?? [])],
     [live.data, demo, history.data],
   );
-  // Keep the current week and month available even while browsing older charts.
-  const goalRows = useMemo(
-    () => (views ? [...plan.entries, ...rows] : []),
-    [views, plan.entries, rows],
+  const choices = useMemo(() => {
+    const source = reportRows.length
+      ? reportRows
+      : [...basePlan.entries, ...rows];
+    const categories = categoryOptions(source, catalog.data ?? noCategories);
+    const accounts = new Map(
+      source.map((row) => [
+        accountKey(row),
+        row.accountName ?? accountKey(row),
+      ]),
+    );
+    return { categories, accounts, starter: starterView(categories) };
+  }, [reportRows, rows, basePlan.entries, catalog.data]);
+  const prefs = savedViews ?? {
+    views: choices.starter ? [choices.starter] : [],
+    selected: "",
+  };
+  function updateViews(next: ViewPreferences) {
+    localStorage.setItem(viewStore, JSON.stringify(next));
+    setSavedViews(next);
+  }
+  function persist(next: ViewPreferences) {
+    updateViews(next);
+    setEditor(null);
+    if (next.selected !== prefs.selected) {
+      setLast(current);
+      setDate("");
+      setPast("");
+    }
+  }
+  function editGoal() {
+    if (scope) {
+      setModal(null);
+      setEditor("goal");
+    } else setModal("settings");
+  }
+  const goal = goalFor(cycle, goals);
+  const controls = (
+    <ViewControls
+      {...{ prefs, persist, editor, setEditor, editGoal, unit, currency }}
+      selected={scope}
+      hasGoal={!!goal}
+      options={choices.categories}
+      accounts={choices.accounts}
+      loading={catalog.isLoading || reports.isLoading}
+    />
   );
   const expenses = useMemo(
-    () => visibleExpenses(rows, plan, today),
-    [rows, plan, today],
+    () => visibleExpenses(viewRows(rows, scope), plan, today),
+    [rows, plan, today, scope],
   );
+  const chartRows = useMemo(() => {
+    if (!views) return [];
+    // Report rows already include local entries.
+    return visibleExpenses(
+      viewRows(reportRows, scope),
+      { ...plan, entries: [] },
+      today,
+    );
+  }, [views, reportRows, scope, plan, today]);
   const active = useMemo(
     () => expenses.filter((t) => t.date >= start),
     [expenses, start],
   );
   const spent = total(active);
-  const goal = goalFor(cycle, goals);
   const bonuses = plan.bonuses.filter(
     (b) => b.date >= start && b.date <= today,
   );
   const bonus = total(bonuses);
+  function saveBonuses(next: Bonus[]) {
+    if (scope) {
+      updateViews({
+        ...prefs,
+        views: prefs.views.map((item) =>
+          item === scope ? { ...item, bonuses: next } : item,
+        ),
+      });
+    } else save({ ...basePlan, bonuses: next }, false);
+  }
   const removeBonus = (id: string) =>
-    save({ ...plan, bonuses: plan.bonuses.filter((b) => b.id !== id) }, false);
-  const needsGoal = !goal && !views;
-  const modal = needsGoal ? "settings" : view;
+    saveBonuses(plan.bonuses.filter((b) => b.id !== id));
   const pace = paceAt(now, goal || 1, spent, interval, bonus);
   const { over, seconds, available } = pace;
   const bank = useMemo(
@@ -342,7 +434,7 @@ function Tracker({
   };
   const select = useCallback((row: Expense) => {
     setSelected(row);
-    setView("expense");
+    setModal("expense");
   }, []);
   const days = views ? [] : calendarDays(month, now, plan, expenses);
   const selectedDay = days.find((day) => day.date === date);
@@ -365,8 +457,14 @@ function Tracker({
     "Stored on this device only. Remove it when the matching Lunch Money charge appears.";
   const messages = {
     settings: [
-      needsGoal ? "Set your spending goal" : "Pace settings",
-      "Choose how often to start fresh. Your allowance grows continuously between resets.",
+      scope
+        ? "All spending settings"
+        : goal
+          ? "Pace settings"
+          : "Set your spending goal",
+      scope
+        ? "The goal and filters here apply to All spending. Set a separate goal in Edit view. The running bonus rate applies to every view."
+        : "Choose how often to start fresh. Your allowance grows continuously between resets.",
     ],
     bank: [
       "Piggy bank",
@@ -452,7 +550,7 @@ function Tracker({
                 <Button
                   variant="outline"
                   className="connect"
-                  onClick={() => setView("connect")}
+                  onClick={() => setModal("connect")}
                 >
                   Connect Lunch Money
                 </Button>
@@ -463,7 +561,7 @@ function Tracker({
               title="Settings"
               variant="ghost"
               size="icon"
-              onClick={() => setView("settings")}
+              onClick={() => setModal("settings")}
             >
               <Settings2 />
             </Button>
@@ -494,12 +592,22 @@ function Tracker({
               <div hidden={reports.isLoading || catalog.isLoading}>
                 {!catalog.isLoading && (catalog.data || !reports.isLoading) && (
                   <SpendingViews
-                    {...{ today, money, currency, unit, last }}
-                    setLast={setLast}
-                    store={store + ":views"}
-                    catalog={catalog.data ?? noCategories}
-                    rows={reportRows}
-                    goalRows={goalRows}
+                    key={JSON.stringify([scope?.id, interval, goal])}
+                    {...{
+                      today,
+                      money,
+                      currency,
+                      unit,
+                      last,
+                      setLast,
+                      controls,
+                      editGoal,
+                      bonus,
+                    }}
+                    goal={goal ? { amount: goal, interval } : undefined}
+                    options={choices.categories}
+                    rows={chartRows}
+                    goalRows={expenses}
                     onSelect={select}
                     demo={!user}
                   />
@@ -513,10 +621,7 @@ function Tracker({
           <div className="intro">
             <div className="flex items-baseline gap-3">
               <h1>
-                <button
-                  className="flex items-center gap-1"
-                  onClick={() => setView("settings")}
-                >
+                <button className="flex items-center gap-1" onClick={editGoal}>
                   This {interval}
                   <ChevronDown size={17} />
                 </button>
@@ -527,17 +632,19 @@ function Tracker({
               <button
                 className="bank bonus"
                 aria-label="Bonuses"
-                onClick={() => setView("bonus")}
+                onClick={() => setModal("bonus")}
               >
                 <Gift size={17} />
                 {bonus ? "+" + money(bonus) : "Add bonus"}
               </button>
               <button
                 aria-label="Piggy bank"
-                className="bank"
+                disabled={!goal}
+                title={goal ? undefined : "Set a goal to track savings"}
+                className="bank disabled:opacity-50"
                 onClick={() => {
                   setShowHistory(true);
-                  setView("bank");
+                  setModal("bank");
                 }}
               >
                 <PiggyBank size={18} />{" "}
@@ -546,6 +653,7 @@ function Tracker({
               </button>
             </section>
           </div>
+          {controls}
           {live.error && (
             <p role="alert" className="pb-4 text-sm text-destructive">
               Sync failed. Showing the last successful sync.{" "}
@@ -553,56 +661,80 @@ function Tracker({
             </p>
           )}
           <div className="overview">
-            <section className={"panel summary " + (over ? "over" : "")}>
+            <section
+              className={"panel summary " + (goal && over ? "over" : "")}
+            >
               <div className="hero">
                 <Landscape />
                 <div className="readout">
-                  <button className="status" onClick={() => setView("about")}>
-                    <i />
-                    {pace.resets
-                      ? (weekly ? "Week" : "Month") + " resets in"
-                      : over
-                        ? "Back on track in"
-                        : "Available to spend"}
-                    <CircleHelp size={14} />
-                  </button>
-                  <div
-                    className={
-                      "value " +
-                      (over || money(available).length > 9 ? "timer" : "")
-                    }
-                  >
-                    {over
-                      ? countdown(seconds)
-                      : symbolParts.map(({ type, value }, i) =>
-                          type === "fraction" || type === "decimal" ? (
-                            <small key={i}>{value}</small>
-                          ) : (
-                            value
-                          ),
-                        )}
-                  </div>
-                  <div className="tick">
-                    <Clock3 size={14} />
-                    {over
-                      ? money(-available) + " over pace"
-                      : "Next " +
-                        (currency === "USD" ? "cent" : money(1)) +
-                        " in " +
-                        (seconds < 60 ? seconds + "s" : countdown(seconds))}
-                  </div>
-                  <Button className="log" onClick={() => setView("log")}>
-                    <Plus /> Log expense
-                  </Button>
+                  {!goal ? (
+                    <>
+                      <span className="status">Spent this {interval}</span>
+                      <div
+                        className={
+                          "value " + (money(spent).length > 9 ? "timer" : "")
+                        }
+                      >
+                        {money(spent)}
+                      </div>
+                      <div className="tick">Set a goal to track your pace</div>
+                      <Button className="log" onClick={editGoal}>
+                        <Target /> Set spending goal
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        className="status"
+                        onClick={() => setModal("about")}
+                      >
+                        <i />
+                        {pace.resets
+                          ? (weekly ? "Week" : "Month") + " resets in"
+                          : over
+                            ? "Back on track in"
+                            : "Available to spend"}
+                        <CircleHelp size={14} />
+                      </button>
+                      <div
+                        className={
+                          "value " +
+                          (over || money(available).length > 9 ? "timer" : "")
+                        }
+                      >
+                        {over
+                          ? countdown(seconds)
+                          : symbolParts.map(({ type, value }, i) =>
+                              type === "fraction" || type === "decimal" ? (
+                                <small key={i}>{value}</small>
+                              ) : (
+                                value
+                              ),
+                            )}
+                      </div>
+                      <div className="tick">
+                        <Clock3 size={14} />
+                        {over
+                          ? money(-available) + " over pace"
+                          : "Next " +
+                            (currency === "USD" ? "cent" : money(1)) +
+                            " in " +
+                            (seconds < 60 ? seconds + "s" : countdown(seconds))}
+                      </div>
+                      <Button className="log" onClick={() => setModal("log")}>
+                        <Plus /> Log expense
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="stats">
-                <button onClick={() => setView("settings")}>
+                <button onClick={editGoal}>
                   <span>
                     <Target />
                     Daily goal <Pencil className="edit" />
                   </span>
-                  <strong>{money(pace.daily)}</strong>
+                  <strong>{goal ? money(pace.daily) : "Set goal"}</strong>
                 </button>
                 <div>
                   <span>
@@ -631,6 +763,7 @@ function Tracker({
               now={now}
               month={month}
               first={first}
+              hasGoal={!!goal}
               days={days}
               selected={date}
               money={money}
@@ -664,7 +797,7 @@ function Tracker({
             </button>
           )}
           <Expenses
-            key={selectedDay ? "date" : cycle}
+            key={JSON.stringify([scope?.id, selectedDay ? "date" : cycle])}
             rows={selectedDay ? dayRows : active}
             header={
               selectedDay && (
@@ -676,17 +809,21 @@ function Tracker({
                         <span className="font-medium">
                           {money(selectedDay.amount)} spent
                         </span>
-                        <span
-                          className={
-                            selectedDay.balance < 0
-                              ? "text-red-700"
-                              : "text-emerald-700"
-                          }
-                        >
-                          {money(Math.abs(selectedDay.balance))}{" "}
-                          {selectedDay.balance < 0 ? "over pace" : "available"}{" "}
-                          {date === today ? "now" : "at day’s end"}
-                        </span>
+                        {!!goal && (
+                          <span
+                            className={
+                              selectedDay.balance < 0
+                                ? "text-red-700"
+                                : "text-emerald-700"
+                            }
+                          >
+                            {money(Math.abs(selectedDay.balance))}{" "}
+                            {selectedDay.balance < 0
+                              ? "over pace"
+                              : "available"}{" "}
+                            {date === today ? "now" : "at day’s end"}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <Button
@@ -720,14 +857,11 @@ function Tracker({
       <Dialog
         open={!!modal}
         onOpenChange={(open) => {
-          if (!open && !needsGoal) setView(null);
+          if (!open) setModal(null);
         }}
       >
         {modal && (
-          <DialogContent
-            showCloseButton={!needsGoal}
-            className="max-h-[92dvh] overflow-y-auto bg-white sm:max-w-md"
-          >
+          <DialogContent className="max-h-[92dvh] overflow-y-auto bg-white sm:max-w-md">
             <DialogTitle className="break-words pr-5">
               {messages[modal][0]}
             </DialogTitle>
@@ -735,7 +869,12 @@ function Tracker({
             {modal === "connect" && <Connection onConnect={connect} />}
             {modal === "settings" && (
               <PlanSettings
-                {...{ plan, now, goal, currency, unit, rows, save }}
+                {...{ now, currency, unit, rows, save }}
+                plan={basePlan}
+                goal={goalFor(
+                  cycleKey(now, basePlan.interval),
+                  goalsFor(basePlan),
+                )}
                 live={!!user}
                 disconnect={() => connect("")}
               />
@@ -746,17 +885,17 @@ function Tracker({
                 {...{ today, start, money, unit }}
                 rate={plan.mileRate ?? 10 * unit}
                 entries={bonuses}
-                add={(items) =>
-                  save({ ...plan, bonuses: [...items, ...plan.bonuses] }, false)
-                }
+                add={(items) => saveBonuses([...items, ...plan.bonuses])}
                 remove={removeBonus}
               />
             )}
             {modal === "log" && (
               <Keypad
                 {...{ now, goal, spent, money, unit, interval, bonus }}
+                scope={scope}
+                choices={choices}
                 onSave={(entry) =>
-                  save({ ...plan, entries: [entry, ...plan.entries] })
+                  save({ ...basePlan, entries: [entry, ...basePlan.entries] })
                 }
               />
             )}
@@ -775,8 +914,8 @@ function Tracker({
                     variant="destructive"
                     onClick={() =>
                       save({
-                        ...plan,
-                        entries: plan.entries.filter(
+                        ...basePlan,
+                        entries: basePlan.entries.filter(
                           (r) => r.id !== selected.id,
                         ),
                       })
@@ -843,7 +982,7 @@ function Tracker({
                   Your daily goal is this {interval}’s goal divided by{" "}
                   {pace.days} days. Your daily average includes today.
                 </p>
-                <Button onClick={() => setView("settings")}>Edit goal</Button>
+                <Button onClick={editGoal}>Edit goal</Button>
               </div>
             )}
           </DialogContent>

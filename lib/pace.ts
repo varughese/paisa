@@ -205,11 +205,12 @@ export function mileageReward(miles: number, rate: number) {
   return Math.round(miles * rate);
 }
 
-// The view supplies its own filtered expenses, independent of Overview's plan.
+// Both screens use the same filtered expenses and current period bonuses.
 export function goalProgress(
   now: Date,
   goal: { interval: Interval; amount: number },
   rows: Expense[],
+  bonus = 0,
 ) {
   const key = cycleKey(now, goal.interval);
   const start = dateKey(cycleStart(key));
@@ -219,9 +220,9 @@ export function goalProgress(
   );
   return {
     spent,
-    remaining: goal.amount - spent,
+    remaining: goal.amount + bonus - spent,
     reset: period(key).end,
-    pace: paceAt(now, goal.amount, spent, goal.interval),
+    pace: paceAt(now, goal.amount, spent, goal.interval, bonus),
   };
 }
 

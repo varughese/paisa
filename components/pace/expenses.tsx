@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { CategoryOption, SpendingView } from "@/lib/spending-views";
 import { Input } from "@/components/ui/input";
 import {
   countdown,
@@ -201,8 +202,12 @@ export function Keypad({
   interval,
   money,
   unit,
+  scope,
+  choices,
   onSave,
 }: {
+  scope?: SpendingView;
+  choices: { categories: CategoryOption[]; accounts: Map<string, string> };
   now: Date;
   goal: number;
   spent: number;
@@ -212,6 +217,13 @@ export function Keypad({
   unit: number;
   onSave: (row: Expense) => void;
 }) {
+  const categories = scope?.categories.map(
+    (key) =>
+      choices.categories.find((c) => c.key === key) ?? {
+        key,
+        name: key.startsWith("name:") ? key.slice(5) : "Category " + key,
+      },
+  );
   const [digits, setDigits] = useState("");
   const [refund, setRefund] = useState(false);
   const [note, setNote] = useState("");
@@ -233,12 +245,23 @@ export function Keypad({
       onSubmit={(e) => {
         e.preventDefault();
         if (!cost) return;
+        const data = new FormData(e.currentTarget);
+        const category = categories?.find(
+          (c) => c.key === data.get("category"),
+        );
+        const account = data.get("account")?.toString();
         onSave({
           id: crypto.randomUUID(),
           date: dateKey(now),
           local: true,
           amount: cost,
-          category: "Local entry",
+          category: category?.name ?? "Local entry",
+          categoryId:
+            category && !category.key.startsWith("name:")
+              ? Number(category.key)
+              : undefined,
+          accountKey: account,
+          accountName: account ? choices.accounts.get(account) : undefined,
           payee: note.trim() || (refund ? "Refund" : "Expense"),
         });
       }}
@@ -278,6 +301,34 @@ export function Keypad({
         maxLength={90}
         onChange={(e) => setNote(e.target.value)}
       />
+      {scope && (
+        <div className="flex gap-2">
+          <select
+            aria-label="Expense category"
+            name="category"
+            className="min-w-0 flex-1 rounded-lg border bg-white p-2 text-sm"
+          >
+            {categories?.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {scope.accounts.length > 0 && (
+            <select
+              aria-label="Expense account"
+              name="account"
+              className="min-w-0 flex-1 rounded-lg border bg-white p-2 text-sm"
+            >
+              {scope.accounts.map((key) => (
+                <option value={key} key={key}>
+                  {choices.accounts.get(key) ?? key}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
           {unit === 100
