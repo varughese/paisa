@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
+import { useLunchMoneyKey } from "@/hooks/use-lunch-money-key";
 import {
   ChevronRight,
   ChevronDown,
@@ -113,14 +114,9 @@ function Spinner({ label = "Loading spending pace…" }: { label?: string }) {
 }
 
 export function PaceDashboard({ views = false }: { views?: boolean }) {
-  const [key, setKey] = useState<string | null>(null);
+  const [key, connect] = useLunchMoneyKey();
   const [now, setNow] = useState<Date>();
   useEffect(() => {
-    setKey(
-      sessionStorage.getItem("lm_api_key") ??
-        localStorage.getItem("lm_api_key") ??
-        "",
-    );
     setNow(new Date());
     const timer = window.setInterval(() => {
       const next = new Date();
@@ -140,12 +136,6 @@ export function PaceDashboard({ views = false }: { views?: boolean }) {
     ([, token]) => fetchUser(token),
     options,
   );
-  function connect(token: string) {
-    localStorage.removeItem("lm_api_key");
-    if (token) sessionStorage.setItem("lm_api_key", token);
-    else sessionStorage.removeItem("lm_api_key");
-    setKey(token);
-  }
   if (error)
     return (
       <div className="grid min-h-[70vh] place-content-center gap-4 text-center">
@@ -492,7 +482,7 @@ function Tracker({
     ],
     connect: [
       "Connect Lunch Money",
-      "Paisa reads transactions directly from Lunch Money. Your key stays in this browser tab for the session.",
+      "Paisa remembers your key in this browser until you disconnect in Settings. Only connect on a trusted device.",
     ],
   };
   if (live.isLoading) return <Spinner />;

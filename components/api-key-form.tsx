@@ -90,7 +90,7 @@ export function ApiKeyForm({ onSubmit, isLoading, error }: ApiKeyFormProps) {
         </Card>
 
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Your API key is stored locally in your browser and never sent to any server except Lunch Money.
+          Paisa remembers your key in this browser until you disconnect. Only connect on a trusted device.
         </p>
       </div>
     </div>

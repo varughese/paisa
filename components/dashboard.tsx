@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import useSWR from "swr";
+import { useLunchMoneyKey } from "@/hooks/use-lunch-money-key";
 import { ApiKeyForm } from "@/components/api-key-form";
 import { SpendChart } from "@/components/spend-chart";
 import { SummaryCards } from "@/components/summary-cards";
@@ -116,7 +117,7 @@ export function Dashboard() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [apiKey, setApiKey] = useState<string | null>(null);
+  const [apiKey, connect] = useLunchMoneyKey();
   const [connectError, setConnectError] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
@@ -127,14 +128,6 @@ export function Dashboard() {
   const [chartSelection, setChartSelection] = useState<{ start: string; end: string } | null>(null);
   const [excludedCategories, setExcludedCategories] = useState<string[]>([]);
   const prevYearsRef = useRef({ yearA, yearB });
-
-  // Share the Lunch Money connection with the pace view.
-  useEffect(() => {
-    const stored = sessionStorage.getItem("lm_api_key") ?? localStorage.getItem("lm_api_key");
-    if (stored) {
-      setApiKey(stored);
-    }
-  }, []);
 
   // Fetch user info (client-side Lunch Money API)
   const { data: userData } = useSWR<LunchMoneyUser>(
@@ -289,8 +282,7 @@ export function Dashboard() {
     try {
       // Validate the key by fetching user info (client-side Lunch Money API)
       await fetchUser(key);
-      setApiKey(key);
-      sessionStorage.setItem("lm_api_key", key);
+      connect(key);
     } catch (err) {
       setConnectError(
         err instanceof Error ? err.message : "Failed to connect. Check your API key."
@@ -298,19 +290,19 @@ export function Dashboard() {
     } finally {
       setIsConnecting(false);
     }
-  }, []);
+  }, [connect]);
 
   const handleDisconnect = useCallback(() => {
-    setApiKey(null);
-    sessionStorage.removeItem("lm_api_key");
-    localStorage.removeItem("lm_api_key");
+    connect("");
     setConnectError(null);
-  }, []);
+  }, [connect]);
 
   const handleRefresh = useCallback(() => {
     mutateCurrent();
     mutatePrevious();
   }, [mutateCurrent, mutatePrevious]);
+
+  if (apiKey === null) return <DashboardSkeleton />;
 
   // No API key - show connect form
   if (!apiKey) {

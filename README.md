@@ -6,7 +6,7 @@
 
 Use Node.js 22.14 or later and pnpm 10.8.0. Run `pnpm install --frozen-lockfile`, then `pnpm dev`. Run the tests with `pnpm test`.
 
-The app opens with demo data. To use your budget, select **Connect Lunch Money** and enter a read-only key. The browser sends requests directly to Lunch Money. Keep personal keys out of the repository, build settings and deployed assets.
+The app opens with demo data. To use your budget, select **Connect Lunch Money** and enter a read-only key. Paisa saves the key in this browser’s local storage and sends requests directly to Lunch Money. Use **Settings → Disconnect Lunch Money** to remove the key from this browser. Keep personal keys out of the repository, build settings and deployed assets.
 
 ## Deployment
 
