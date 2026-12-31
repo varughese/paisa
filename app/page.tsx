@@ -1,11 +1,5 @@
-import { Suspense } from "react";
-import { Dashboard } from "@/components/dashboard";
-import { DashboardSkeleton } from "@/components/dashboard-skeleton";
+import { PaceDashboard } from "@/components/pace/dashboard";
 
 export default function Page() {
-  return (
-    <Suspense fallback={<DashboardSkeleton />}>
-      <Dashboard />
-    </Suspense>
-  );
+  return <PaceDashboard />;
 }

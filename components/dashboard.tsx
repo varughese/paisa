@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import useSWR from "swr";
 import { ApiKeyForm } from "@/components/api-key-form";
@@ -19,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { LogOut, RefreshCw } from "lucide-react";
+import { ArrowLeft, LogOut, RefreshCw } from "lucide-react";
 import { processTransactions, type Transaction } from "@/lib/process-transactions";
 import {
   fetchUser,
@@ -127,9 +128,9 @@ export function Dashboard() {
   const [excludedCategories, setExcludedCategories] = useState<string[]>([]);
   const prevYearsRef = useRef({ yearA, yearB });
 
-  // Restore API key from sessionStorage on mount
+  // Share the Lunch Money connection with the pace view.
   useEffect(() => {
-    const stored = localStorage.getItem("lm_api_key");
+    const stored = sessionStorage.getItem("lm_api_key") ?? localStorage.getItem("lm_api_key");
     if (stored) {
       setApiKey(stored);
     }
@@ -289,7 +290,7 @@ export function Dashboard() {
       // Validate the key by fetching user info (client-side Lunch Money API)
       await fetchUser(key);
       setApiKey(key);
-      localStorage.setItem("lm_api_key", key);
+      sessionStorage.setItem("lm_api_key", key);
     } catch (err) {
       setConnectError(
         err instanceof Error ? err.message : "Failed to connect. Check your API key."
@@ -301,6 +302,7 @@ export function Dashboard() {
 
   const handleDisconnect = useCallback(() => {
     setApiKey(null);
+    sessionStorage.removeItem("lm_api_key");
     localStorage.removeItem("lm_api_key");
     setConnectError(null);
   }, []);
@@ -382,6 +384,9 @@ export function Dashboard() {
             )}
           </div>
           <div className="flex items-center gap-2">
+            <Link href="/" className="flex items-center gap-1 text-sm hover:underline">
+              <ArrowLeft className="size-4" /> Overview
+            </Link>
             <Button
               variant="ghost"
               size="icon-sm"

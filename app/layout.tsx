@@ -2,15 +2,14 @@ import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
 import { Inter, JetBrains_Mono } from 'next/font/google'
 import { Github } from 'lucide-react'
-import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
 const _inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const _jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono" });
 
 export const metadata: Metadata = {
-  title: 'Paisa - Budget dashboard',
-  description: 'Compare your spending year over year with Lunch Money',
+  title: 'Paisa • Spending pace',
+  description: 'Track your spending pace in real time with Lunch Money.',
   icons: {
     icon: [
       {
@@ -22,11 +21,9 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0f1729',
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 }
 
 export default function RootLayout({
@@ -51,7 +48,6 @@ export default function RootLayout({
             </Link>
           </div>
         </footer>
-        <Analytics />
       </body>
     </html>
   )

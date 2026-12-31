@@ -1,8 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  output: process.env.PAISA_STATIC_EXPORT === "1" ? "export" : undefined,
+  devIndicators: false,
   images: {
     unoptimized: true,
   },
