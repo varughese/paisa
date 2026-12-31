@@ -1,5 +1,6 @@
 {
-  "name": "my-project",
+  "name": "paisa",
+  "packageManager": "pnpm@10.8.0",
   "version": "0.1.0",
   "private": true,
   "scripts": {
