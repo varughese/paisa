@@ -1,12 +1,10 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
-  calendarDays,
+  type calendarDays,
   dateKey,
   monthKey,
   monthStart,
   shiftMonth,
-  type Expense,
-  type Plan,
 } from "@/lib/pace";
 import { Button } from "@/components/ui/button";
 import type { Money } from "./expenses";
@@ -22,8 +20,8 @@ export function Calendar({
   month,
   setMonth,
   first,
-  plan,
-  rows,
+  days,
+  selected,
   onDay,
   money,
   loading,
@@ -32,14 +30,13 @@ export function Calendar({
   month: string;
   setMonth: (key: string) => void;
   first: string;
-  plan: Plan;
-  rows: Expense[];
+  days: ReturnType<typeof calendarDays>;
+  selected: string;
   onDay: (date: string) => void;
   money: Money;
   loading: boolean;
 }) {
   const current = monthKey(now);
-  const days = calendarDays(month, now, plan, rows);
   return (
     <section className="panel calendar">
       <div className="flex items-center justify-between">
@@ -87,6 +84,7 @@ export function Calendar({
               key={date}
               title={label}
               aria-label={label}
+              aria-pressed={date === selected}
               aria-current={today ? "date" : undefined}
               disabled={future || loading}
               style={

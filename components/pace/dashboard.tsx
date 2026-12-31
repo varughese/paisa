@@ -19,6 +19,7 @@ import {
   Target,
   TrendingUp,
   Wallet,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,7 +69,6 @@ type View =
   | "bank"
   | "bonus"
   | "log"
-  | "day"
   | "expense"
   | "about"
   | "connect"
@@ -344,16 +344,15 @@ function Tracker({
     setSelected(row);
     setView("expense");
   }, []);
+  const days = views ? [] : calendarDays(month, now, plan, expenses);
+  const selectedDay = days.find((day) => day.date === date);
   const dayRows = useMemo(
-    () => expenses.filter((t) => t.date === date),
+    () => (date ? expenses.filter((row) => row.date === date) : []),
     [expenses, date],
   );
-  const selectedMonth = date.slice(0, 7);
-  const selectedDay =
-    view === "day" &&
-    calendarDays(selectedMonth, now, plan, expenses).find(
-      (day) => day.date === date,
-    );
+  const dayBonuses = selectedDay
+    ? plan.bonuses.filter((b) => b.date === date)
+    : [];
   const symbolParts = fmt.formatToParts(available / unit);
   const entries = active.filter((row) => row.local);
   const isMatch = (entry: Expense) =>
@@ -380,10 +379,6 @@ function Tracker({
     log: [
       "Log an expense",
       user ? storageNote : "Try a purchase or refund with the sample budget.",
-    ],
-    day: [
-      date ? dateLabel(new Date(date + "T12:00")) : "",
-      "Expenses counted toward your pace.",
     ],
     expense: [
       selected?.payee,
@@ -618,8 +613,8 @@ function Tracker({
                 </div>
                 <button
                   onClick={() => {
-                    setDate(today);
-                    setView("day");
+                    setPast("");
+                    setDate(date === today ? "" : today);
                   }}
                 >
                   <span>
@@ -636,17 +631,15 @@ function Tracker({
               now={now}
               month={month}
               first={first}
-              plan={plan}
-              rows={expenses}
+              days={days}
+              selected={date}
               money={money}
               setMonth={(key) => {
+                setDate("");
                 setPast(key === current ? "" : key);
                 setShowHistory(true);
               }}
-              onDay={(key) => {
-                setDate(key);
-                setView("day");
-              }}
+              onDay={(key) => setDate(date === key ? "" : key)}
               loading={
                 month !== current && (history.isLoading || !!history.error)
               }
@@ -671,8 +664,52 @@ function Tracker({
             </button>
           )}
           <Expenses
-            key={cycle}
-            rows={active}
+            key={selectedDay ? "date" : cycle}
+            rows={selectedDay ? dayRows : active}
+            header={
+              selectedDay && (
+                <>
+                  <div className="expense-title gap-2">
+                    <div aria-live="polite" aria-atomic="true">
+                      <h2>{dateLabel(new Date(date + "T12:00"))}</h2>
+                      <div className="mt-1 flex flex-wrap gap-x-3 text-sm tabular-nums">
+                        <span className="font-medium">
+                          {money(selectedDay.amount)} spent
+                        </span>
+                        <span
+                          className={
+                            selectedDay.balance < 0
+                              ? "text-red-700"
+                              : "text-emerald-700"
+                          }
+                        >
+                          {money(Math.abs(selectedDay.balance))}{" "}
+                          {selectedDay.balance < 0 ? "over pace" : "available"}{" "}
+                          {date === today ? "now" : "at day’s end"}
+                        </span>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Clear date filter"
+                      onClick={() => setDate("")}
+                    >
+                      <X /> Clear
+                    </Button>
+                  </div>
+                  {dayBonuses.length > 0 && (
+                    <div className="px-4 pb-3 sm:px-6">
+                      <BonusList
+                        entries={dayBonuses}
+                        money={money}
+                        remove={removeBonus}
+                      />
+                    </div>
+                  )}
+                </>
+              )
+            }
             today={today}
             money={money}
             onSelect={select}
@@ -722,43 +759,6 @@ function Tracker({
                   save({ ...plan, entries: [entry, ...plan.entries] })
                 }
               />
-            )}
-            {modal === "day" && (
-              <>
-                <div className="flex justify-between font-medium">
-                  <span>Spent</span>
-                  {money(total(dayRows))}
-                </div>
-                {selectedDay && (
-                  <div className="flex justify-between text-sm">
-                    <span>
-                      {date === today ? "Current pace" : "Pace at day’s end"}
-                    </span>
-                    <span
-                      className={
-                        selectedDay.balance < 0
-                          ? "text-red-700"
-                          : "text-emerald-700"
-                      }
-                    >
-                      {money(Math.abs(selectedDay.balance))}{" "}
-                      {selectedDay.balance < 0 ? "over pace" : "available"}
-                    </span>
-                  </div>
-                )}
-                <BonusList
-                  entries={plan.bonuses.filter((b) => b.date === date)}
-                  money={money}
-                  remove={removeBonus}
-                />
-                <Expenses
-                  compact
-                  rows={dayRows}
-                  today={today}
-                  money={money}
-                  onSelect={select}
-                />
-              </>
             )}
             {modal === "expense" && selected && (
               <>

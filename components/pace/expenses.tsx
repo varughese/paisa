@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Bike,
@@ -58,13 +58,13 @@ export const Expenses = memo(function Expenses({
   today,
   money,
   onSelect,
-  compact = false,
+  header,
 }: {
   rows: Expense[];
   today: string;
   money: Money;
   onSelect: (row: Expense) => void;
-  compact?: boolean;
+  header?: ReactNode;
 }) {
   const yesterday = new Date(today + "T12:00");
   yesterday.setDate(yesterday.getDate() - 1);
@@ -77,8 +77,8 @@ export const Expenses = memo(function Expenses({
       .includes(query.toLowerCase().trim()),
   );
   return (
-    <section className={compact ? "" : "panel expenses"}>
-      {!compact && (
+    <section className="panel expenses">
+      {header ?? (
         <div className="expense-title">
           {search ? (
             <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -135,10 +135,14 @@ export const Expenses = memo(function Expenses({
       )}
       {!filtered.length && (
         <p className="py-7 text-center text-sm text-muted-foreground">
-          {query ? "No matching expenses." : "No expenses for this period."}
+          {query
+            ? "No matching expenses."
+            : header
+              ? "No expenses this day."
+              : "No expenses for this period."}
         </p>
       )}
-      {(expanded || compact || search ? filtered : filtered.slice(0, 5)).map(
+      {(expanded || header || search ? filtered : filtered.slice(0, 5)).map(
         (row) => {
           const [Icon, tone] = categoryIcon(row.category);
           const date =
@@ -153,7 +157,7 @@ export const Expenses = memo(function Expenses({
           return (
             <button
               key={row.id}
-              className={"expense-row " + (compact ? "compact" : "")}
+              className="expense-row"
               onClick={() => onSelect(row)}
             >
               <span

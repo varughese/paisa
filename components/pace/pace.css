@@ -370,14 +370,21 @@
   outline: 1px solid currentColor;
   outline-offset: 2px;
 }
-.days button[aria-current] {
+.days button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 3.5px var(--ink);
+}
+.days button[aria-current][aria-pressed="false"] {
   background: #138357;
   color: white;
   box-shadow:
     0 0 0 2px white,
     0 0 0 3.5px #138357;
 }
-.days button.behind[aria-current] {
+.days button.behind[aria-current][aria-pressed="false"] {
   background: #cc4b35;
   box-shadow:
     0 0 0 2px white,
@@ -455,17 +462,6 @@
 }
 .mobile-meta {
   display: none;
-}
-.compact {
-  padding: 12px 0;
-}
-.compact .category,
-.compact .when {
-  display: none;
-}
-.compact .mobile-meta {
-  display: block;
-  font-size: 12px;
 }
 @media (max-width: 1000px) {
   .overview {
@@ -686,7 +682,7 @@
   .expense-title > div {
     gap: 5px;
   }
-  .expense-row:not(.compact) {
+  .expense-row {
     padding: 13px 15px;
     gap: 9px;
   }
