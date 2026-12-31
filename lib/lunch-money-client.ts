@@ -22,6 +22,10 @@ export interface LunchMoneyTransaction {
   category_name: string | null;
   category_id?: number | null;
   plaid_account_id?: number | null;
+  plaid_metadata?:
+    | string
+    | { authorized_date?: string | null; date?: string | null }
+    | null;
   asset_id?: number | null;
   account_display_name?: string | null;
   plaid_account_name?: string | null;

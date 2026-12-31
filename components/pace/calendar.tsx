@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   type calendarDays,
@@ -5,6 +6,7 @@ import {
   monthKey,
   monthStart,
   shiftMonth,
+  spendingLevel,
 } from "@/lib/pace";
 import { Button } from "@/components/ui/button";
 import type { Money } from "./expenses";
@@ -38,13 +40,24 @@ export function Calendar({
   money: Money;
   loading: boolean;
 }) {
+  const [mode, setMode] = useState<"Spend" | "Pace">("Spend");
+  const showPace = hasGoal && mode === "Pace";
+  const peak = Math.max(0, ...days.map((d) => (d.future ? 0 : d.amount)));
   const current = monthKey(now);
   const picked = days.find((d) => d.date === selected);
   return (
     <section className="panel calendar">
       <div className="flex items-center justify-between">
         <h2>{monthLabel(month)}</h2>
-        <div className="flex gap-1">
+        <div className="flex items-center gap-1">
+          {month !== current && (
+            <button
+              className="mr-2 text-xs font-medium text-emerald-800 hover:underline"
+              onClick={() => setMonth(current)}
+            >
+              Today
+            </button>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -74,8 +87,8 @@ export function Calendar({
           const state =
             future || loading
               ? ""
-              : !hasGoal
-                ? "unrated"
+              : !showPace
+                ? "spend-" + spendingLevel(amount, peak)
                 : balance < 0
                   ? "behind"
                   : "ahead";
@@ -113,6 +126,25 @@ export function Calendar({
         })}
       </div>
       <div className="legend">
+        {hasGoal ? (
+          <div
+            className="calendar-mode"
+            role="group"
+            aria-label="Calendar colors"
+          >
+            {(["Spend", "Pace"] as const).map((name) => (
+              <button
+                key={name}
+                aria-pressed={mode === name}
+                onClick={() => setMode(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <strong className="font-medium">Daily spend</strong>
+        )}
         {picked ? (
           <span className="font-medium tabular-nums text-foreground">
             {new Date(picked.date + "T12:00").toLocaleDateString("en-US", {
@@ -122,8 +154,8 @@ export function Calendar({
             {" · "}
             {money(picked.amount)} spent
           </span>
-        ) : hasGoal ? (
-          <>
+        ) : showPace ? (
+          <div className="flex gap-3">
             <span>
               <i className="ahead" />
               On track
@@ -132,12 +164,18 @@ export function Calendar({
               <i className="behind" />
               Over pace
             </span>
-          </>
+          </div>
         ) : (
-          <span>Select a day to see its expenses</span>
-        )}
-        {month !== current && (
-          <button onClick={() => setMonth(current)}>Today</button>
+          <span
+            className="heat-scale"
+            title="Daily net spending relative to the highest day in this month and view"
+          >
+            Less
+            {[0, 1, 2, 3, 4, 5].map((level) => (
+              <i key={level} className={"spend-" + level} aria-hidden="true" />
+            ))}
+            More
+          </span>
         )}
       </div>
     </section>

@@ -3,6 +3,8 @@ import type { LunchMoneyTransaction } from "./lunch-money-client";
 export interface Expense {
   id: string;
   date: string;
+  authorizedDate?: string;
+  postedDate?: string;
   payee: string;
   category: string;
   categoryId?: number;
@@ -61,6 +63,31 @@ export function shiftMonth(month: string, diff: number) {
   return monthKey(date);
 }
 
+function bankDates(transaction: LunchMoneyTransaction) {
+  const raw = transaction.plaid_metadata;
+  if (!raw) return {};
+  try {
+    const metadata = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const day = (value: unknown) =>
+      typeof value === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value)) &&
+      dateKey(new Date(value + "T12:00")) === value
+        ? value
+        : undefined;
+    return {
+      authorizedDate: day(metadata?.authorized_date),
+      postedDate:
+        transaction.is_pending || metadata?.pending
+          ? undefined
+          : day(metadata?.date),
+    };
+  } catch {
+    // A malformed optional Plaid payload shouldn't hide the expense.
+    return {};
+  }
+}
+
 export function fromLunchMoney(
   rows: LunchMoneyTransaction[],
   currency: string,
@@ -95,6 +122,7 @@ export function fromLunchMoney(
     if (cost)
       result.set(t.id, {
         id: String(t.id),
+        ...bankDates(t),
         date: t.date,
         amount: cost,
         payee: t.payee || "Expense",
@@ -245,6 +273,12 @@ function byDate(rows: { date: string; amount: number }[]) {
   for (const row of rows)
     sums.set(row.date, (sums.get(row.date) ?? 0) + row.amount);
   return sums;
+}
+
+// A compressed scale keeps everyday purchases distinct even in months with a large bill.
+export function spendingLevel(amount: number, peak: number) {
+  if (amount <= 0 || peak <= 0) return 0;
+  return Math.ceil(5 * Math.pow(Math.min(1, amount / peak), 0.4));
 }
 
 export function calendarDays(

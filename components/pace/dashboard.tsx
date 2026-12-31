@@ -93,6 +93,16 @@ const dateLabel = (date: Date) =>
     day: "numeric",
   });
 
+function transactionDate(day?: string) {
+  return day
+    ? new Date(day + "T12:00").toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "Not provided";
+}
+
 function cycleLabel(key: string) {
   if (key.length === 7) return monthLabel(key);
   const { start, end } = period(key);
@@ -895,10 +905,37 @@ function Tracker({
                   {money(selected.amount)}
                 </div>
                 <p className="text-sm">
-                  {dateLabel(new Date(selected.date + "T12:00"))} ·{" "}
+                  {!(selected.authorizedDate || selected.postedDate) &&
+                    dateLabel(new Date(selected.date + "T12:00")) + " · "}
                   {selected.category}
                   {selected.pending && " · Pending"}
                 </p>
+                {(selected.authorizedDate || selected.postedDate) && (
+                  <div className="grid gap-3 rounded-xl bg-muted/60 p-4 text-sm">
+                    <dl className="grid grid-cols-[1fr_auto] gap-2">
+                      <dt className="font-medium">Counted on</dt>
+                      <dd className="text-right font-medium">
+                        {transactionDate(selected.date)}
+                      </dd>
+                      <dt>Authorized</dt>
+                      <dd className="text-right">
+                        {transactionDate(selected.authorizedDate)}
+                      </dd>
+                      <dt>Posted</dt>
+                      <dd className="text-right">
+                        {selected.pending
+                          ? "Pending"
+                          : transactionDate(selected.postedDate)}
+                      </dd>
+                    </dl>
+                    <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+                      Paisa uses the date in Lunch Money.{" "}
+                      {!selected.authorizedDate
+                        ? "The bank didn’t supply an authorization date. The purchase may have happened earlier."
+                        : "The authorization date is usually closer to the purchase."}
+                    </p>
+                  </div>
+                )}
                 {selected.local && (
                   <Button
                     variant="destructive"
@@ -965,8 +1002,10 @@ function Tracker({
                 </div>
                 <p>
                   When you spend ahead of pace, the timer shows how long it
-                  takes to catch up without more purchases. Each calendar day
-                  shows where you stood at day’s end. Today updates live.
+                  takes to catch up without more purchases. On the calendar,
+                  Spend shows daily spending after refunds. Darker days mean
+                  more spending for this view and month. Pace shows where you
+                  stood at day’s end. Today updates live.
                 </p>
                 <p>
                   Your daily goal is this {interval}’s goal divided by{" "}

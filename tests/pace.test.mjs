@@ -11,6 +11,7 @@ import {
   paceAt,
   period,
   savings,
+  spendingLevel,
   total,
   visibleExpenses,
 } from "../lib/pace.ts";
@@ -195,5 +196,52 @@ test("monthly bonuses affect the day awarded and never carry into the next month
   assert.deepEqual(
     savings("2026-07", [], plan.goals, "2026-06", plan.bonuses),
     [{ key: "2026-06", amount: 30500 }],
+  );
+});
+
+test("bank metadata explains authorization and posting without changing the budget date", () => {
+  const [purchase, missing, pending, malformed, invalid] = normalize(
+    {
+      id: 1,
+      plaid_metadata: JSON.stringify({
+        authorized_date: "2026-06-07",
+        date: "2026-06-09",
+      }),
+    },
+    { id: 2, plaid_metadata: { authorized_date: null, date: "2026-06-08" } },
+    {
+      id: 3,
+      is_pending: true,
+      plaid_metadata: { authorized_date: "2026-06-07", date: "2026-06-08" },
+    },
+    { id: 4, plaid_metadata: "not JSON" },
+    {
+      id: 5,
+      plaid_metadata: { authorized_date: "2026-02-30", date: "invalid" },
+    },
+  );
+  assert.equal(purchase.date, "2026-06-08");
+  assert.equal(purchase.authorizedDate, "2026-06-07");
+  assert.equal(purchase.postedDate, "2026-06-09");
+  assert.equal(missing.authorizedDate, undefined);
+  assert.equal(missing.postedDate, "2026-06-08");
+  assert.equal(pending.postedDate, undefined);
+  assert.equal(pending.authorizedDate, "2026-06-07");
+  assert.equal(malformed.amount, 1234);
+  assert.equal(invalid.authorizedDate, undefined);
+  assert.equal(invalid.postedDate, undefined);
+});
+
+test("spending shades use the active peak, with no intensity for net refunds or zero", () => {
+  assert.equal(spendingLevel(0, 0), 0);
+  assert.equal(spendingLevel(-50, 500), 0);
+  assert.equal(spendingLevel(500, 500), 5);
+  assert.ok(spendingLevel(1000, 250000) < spendingLevel(10000, 250000));
+  assert.ok(spendingLevel(500, 500) > spendingLevel(500, 10000));
+  const levels = Array.from({ length: 1001 }, (_, i) => spendingLevel(i, 1000));
+  assert.deepEqual([...new Set(levels)], [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(
+    levels,
+    [...levels].sort((a, b) => a - b),
   );
 });
