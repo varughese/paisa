@@ -69,3 +69,52 @@ export function demoExpenses(now: Date, months = 3) {
   }
   return rows;
 }
+
+// The regular demo repeats its monthly pattern. Add some annual variation so
+// comparisons can demonstrate travel, recurring costs, refunds and tag search.
+export function demoComparison(startYear: number, end: string) {
+  const rows = demoExpenses(new Date(end + "T12:00"), 36)
+    .filter((t) => t.date >= startYear + "-01-01")
+    .map((t, id) => ({
+      id,
+      date: t.date,
+      payee: t.payee,
+      category: t.category,
+      account: t.accountName ?? "Cash",
+      amount: t.amount / 100,
+      tags: [] as string[],
+    }));
+  for (let i = 0; i < 3; i++) {
+    function add(
+      day: string,
+      payee: string,
+      category: string,
+      amount: number,
+      tags: string[] = [],
+    ) {
+      const date = startYear + i + "-" + day;
+      if (date <= end)
+        rows.push({
+          id: rows.length,
+          date,
+          payee,
+          category,
+          amount,
+          tags,
+          account: category === "Rent" ? "Checking" : "Credit card",
+        });
+    }
+    for (let month = 1; month <= 12; month++) {
+      add(pad(month) + "-01", "Park Apartments", "Rent", [1375, 1525, 1460][i]);
+      add(pad(month) + "-12", "Community Gym", "Fitness", [36, 49, 55][i]);
+    }
+    add("04-12", "Tax payment", "Tax", [340, 1200, 2300][i]);
+    add("06-06", "Airline", "Flight", [410, 320, 730][i], ["Summer trip"]);
+    add("06-21", "Beach Inn", "Lodging", [450, 570, 1290][i], ["Summer trip"]);
+    add("07-02", "Beach Inn", "Lodging", -95, ["Summer trip"]);
+    add("09-14", "Outdoor theater", "Entertainment", [64, 120, 210][i], [
+      "Happy:Yes",
+    ]);
+  }
+  return rows;
+}

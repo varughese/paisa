@@ -1,11 +1,7 @@
-import { Suspense } from "react";
-import { Dashboard } from "@/components/dashboard";
-import { DashboardSkeleton } from "@/components/dashboard-skeleton";
+import { CompareDashboard } from "@/components/compare/dashboard";
 
-export default function Page() {
-  return (
-    <Suspense fallback={<DashboardSkeleton />}>
-      <Dashboard />
-    </Suspense>
-  );
+export const metadata = { title: "Compare spending • Paisa" };
+
+export default function ComparePage() {
+  return <CompareDashboard />;
 }

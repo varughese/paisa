@@ -1,0 +1,438 @@
+.comparison {
+  --positive: #ae500e;
+  --negative: #1269a5;
+  font-variant-numeric: tabular-nums;
+}
+.comparison select,
+.comparison .ct-pill {
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.comparison select:hover,
+.ct-pill:hover {
+  border-color: #abb4c1;
+}
+.compare-panel {
+  padding: 24px 28px;
+  margin-bottom: 18px;
+  scroll-margin-top: 14px;
+}
+.comparison .ct-heading h2 {
+  font-size: 19px;
+  letter-spacing: -0.6px;
+  font-weight: 640;
+}
+.ct-heading,
+.ct-prices,
+.ct-pill,
+.ct-filters,
+.ct-prices label,
+.ct-toggle,
+.ct-help,
+.ct-band,
+.ct-pair,
+.ct-legend,
+.ct-legend button,
+.ct-summary,
+.ct-change,
+.ct-label,
+.ct-scroll th div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ct-heading,
+.ct-prices,
+.ct-help {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ct-filters,
+.ct-legend,
+.ct-summary {
+  flex-wrap: wrap;
+}
+.ct-heading > span,
+.ct-caption,
+.ct-help,
+.ct-prices > span,
+.ct-pair > span,
+.ct-summary,
+.ct-notes {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ct-heading + .ct-filters {
+  margin: 16px 0 8px;
+}
+.comparison .ct-pill {
+  padding: 6px 12px;
+  border-radius: 99px;
+}
+.comparison .ct-pill[aria-pressed="true"] {
+  color: white;
+  background: #192332;
+  border-color: #192332;
+}
+.ct-prices {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0 15px;
+}
+.ct-prices label {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ct-prices button[aria-checked="true"] {
+  background: #008869;
+}
+.ct-range {
+  margin: 12px 0;
+}
+.ct-range > span {
+  max-width: 64%;
+  overflow-wrap: anywhere;
+}
+.ct-years {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 10px 0 2px;
+}
+.ct-toggle {
+  font-weight: 560;
+}
+.ct-toggle span {
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-content: center;
+  color: white;
+  font-size: 11px;
+  border: 1px solid;
+  border-radius: 4px;
+}
+.ct-total {
+  font-size: clamp(19px, 3.5vw, 30px);
+  font-weight: 620;
+  letter-spacing: -1px;
+}
+.ct-total:disabled,
+.ct-toggle[aria-pressed="false"] {
+  opacity: 0.42;
+}
+.ct-total:hover:not(:disabled),
+.ct-amount:hover,
+.ct-label:hover,
+.ct-legend button:hover,
+.ct-help button,
+.ct-notes a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ct-chart {
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+.ct-chart text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.ct-help {
+  margin-top: 6px;
+}
+.ct-band {
+  margin: 12px 0;
+  gap: 12px;
+}
+.ct-band strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ct-band strong:last-child {
+  width: 76px;
+  text-align: right;
+}
+.ct-rail {
+  overflow: hidden;
+  background: #f1f3f7;
+  border-radius: 5px;
+  position: relative;
+  flex: 1;
+  height: 33px;
+}
+.ct-rail > i {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px solid var(--ink);
+}
+.ct-block {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  container-type: inline-size;
+  overflow: hidden;
+  box-shadow: inset -1px 0 #0002;
+}
+.ct-block:hover,
+.ct-block:focus-visible {
+  outline: 2px solid #143349;
+  outline-offset: -2px;
+}
+.ct-block span {
+  font-size: 12px;
+  font-weight: 620;
+}
+@container (width < 74px) {
+  .ct-block span {
+    display: none;
+  }
+}
+.ct-legend {
+  gap: 5px 18px;
+}
+.ct-legend button {
+  padding: 3px 0;
+  font-size: 13px;
+}
+.ct-legend i,
+.ct-label i {
+  height: 10px;
+  width: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.ct-caption {
+  margin-top: 10px;
+}
+.ct-pair strong {
+  font-size: 18px;
+  font-weight: 630;
+}
+.ct-summary {
+  gap: 4px 18px;
+  margin: 10px 0 18px;
+}
+.ct-up {
+  color: var(--positive);
+}
+.ct-down {
+  color: var(--negative);
+}
+.ct-scroll {
+  overflow: auto;
+  max-height: 550px;
+  scrollbar-width: thin;
+}
+.ct-scroll table {
+  width: 100%;
+  text-align: right;
+  white-space: nowrap;
+}
+.ct-scroll thead {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 1;
+  color: var(--muted);
+}
+.ct-scroll th {
+  font-weight: 500;
+}
+.ct-scroll thead th {
+  font-size: 12px;
+  padding: 8px 0;
+}
+.ct-scroll th:first-child {
+  text-align: left;
+}
+.ct-scroll th,
+.ct-scroll td {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0 4px 8px;
+}
+.ct-scroll th:first-child {
+  padding-left: 0;
+}
+.ct-scroll td:last-child {
+  width: 29%;
+}
+.ct-scroll tbody tr:hover,
+.ct-highlight {
+  background: #f4f7fc;
+}
+.ct-scroll th div {
+  justify-content: space-between;
+}
+.ct-scroll td button {
+  padding: 8px 0;
+}
+.ct-isolate {
+  padding: 7px;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.ct-isolate:hover {
+  background: #e7edf6;
+  color: var(--ink);
+}
+.ct-label {
+  white-space: normal;
+  text-align: left;
+  padding: 6px 0;
+}
+.ct-label svg {
+  flex-shrink: 0;
+}
+.ct-child {
+  font-size: 13px;
+  color: var(--muted);
+  background: #fafbfd;
+}
+.ct-child .ct-label {
+  padding-left: 20px;
+}
+.ct-change {
+  font-weight: 560;
+  justify-content: flex-end;
+  position: relative;
+}
+.ct-change span {
+  position: absolute;
+  left: 6%;
+  right: 86px;
+  height: 16px;
+}
+.ct-change span:before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  border-left: 1px solid #ced5dc;
+}
+.ct-change i {
+  position: absolute;
+  top: 4px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.85;
+}
+.ct-notes {
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 820px) {
+  .compare-panel {
+    padding: 18px;
+  }
+  .ct-scroll th,
+  .ct-scroll td {
+    font-size: 12px;
+  }
+  .ct-change span {
+    right: 66px;
+  }
+  .ct-scroll td:last-child {
+    width: 24%;
+  }
+}
+@media (max-width: 610px) {
+  .comparison .intro h1 {
+    font-size: 20px;
+  }
+  .comparison .ct-heading h2 {
+    font-size: 17px;
+  }
+  .compare-panel {
+    padding: 15px 12px;
+  }
+  .comparison select,
+  .comparison .ct-pill,
+  .ct-toggle,
+  .ct-band strong,
+  .ct-help,
+  .ct-legend button,
+  .ct-prices label,
+  .ct-prices > span,
+  .ct-heading > span,
+  .ct-caption,
+  .ct-summary,
+  .ct-pair > span {
+    font-size: 11.5px;
+  }
+  .comparison select,
+  .comparison .ct-pill {
+    padding: 6px 7px;
+  }
+  .ct-filters,
+  .ct-range,
+  .ct-toggle,
+  .ct-band,
+  .ct-help {
+    gap: 5px;
+  }
+  .ct-range > span {
+    max-width: 48%;
+  }
+  .ct-total {
+    font-size: clamp(16px, 5vw, 23px);
+    letter-spacing: -0.6px;
+  }
+  .ct-help {
+    flex-wrap: nowrap;
+  }
+  .ct-help span {
+    max-width: 75%;
+  }
+  .ct-legend {
+    gap: 4px 11px;
+  }
+  .ct-rail {
+    height: 25px;
+  }
+  .ct-band strong:last-child {
+    width: 56px;
+  }
+  .ct-change span {
+    display: none;
+  }
+  .ct-scroll th,
+  .ct-scroll td,
+  .ct-scroll thead th {
+    font-size: 11px;
+    padding: 4px 0 4px 4px;
+  }
+  .ct-scroll td:last-child {
+    width: auto;
+  }
+  .ct-scroll th div,
+  .ct-label {
+    gap: 2px;
+  }
+  .ct-label i {
+    display: none;
+  }
+  .ct-label {
+    overflow-wrap: anywhere;
+  }
+  .ct-isolate {
+    padding: 5px 1px;
+  }
+  .ct-child .ct-label {
+    padding-left: 7px;
+  }
+  .ct-pair strong {
+    font-size: 15px;
+  }
+  .ct-pair {
+    width: 100%;
+  }
+}

@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
+import { PaisaHeader } from "./header";
 import useSWR from "swr";
 import { useLunchMoneyKey } from "@/hooks/use-lunch-money-key";
 import {
@@ -508,66 +507,49 @@ function Tracker({
     );
   return (
     <div className="pace">
-      <header className="topbar">
-        <div className="wrap">
-          <Link className="brand" href="/">
-            <Image src="/icon.png" alt="" width={37} height={37} />
-            Paisa
-          </Link>
-          <nav>
-            <Link href="/" aria-current={views ? undefined : "page"}>
-              Overview
-            </Link>
-            <Link href="/views" aria-current={views ? "page" : undefined}>
-              Views
-            </Link>
-            <Link href="/compare">Compare</Link>
-          </nav>
-          <div className="tools">
-            {user ? (
-              <>
-                <span className="source">
-                  <i />
-                  {user.budget_name}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Sync Lunch Money"
-                  title="Sync Lunch Money"
-                  onClick={refresh}
-                  disabled={busy}
-                >
-                  <RefreshCw className={busy ? "animate-spin" : ""} />
-                </Button>
-              </>
-            ) : (
-              <>
-                <span className="source demo">
-                  <i />
-                  Demo data
-                </span>
-                <Button
-                  variant="outline"
-                  className="connect"
-                  onClick={() => setModal("connect")}
-                >
-                  Connect Lunch Money
-                </Button>
-              </>
-            )}
+      <PaisaHeader>
+        {user ? (
+          <>
+            <span className="source">
+              <i />
+              {user.budget_name}
+            </span>
             <Button
-              aria-label="Settings"
-              title="Settings"
               variant="ghost"
               size="icon"
-              onClick={() => setModal("settings")}
+              aria-label="Sync Lunch Money"
+              title="Sync Lunch Money"
+              onClick={refresh}
+              disabled={busy}
             >
-              <Settings2 />
+              <RefreshCw className={busy ? "animate-spin" : ""} />
             </Button>
-          </div>
-        </div>
-      </header>
+          </>
+        ) : (
+          <>
+            <span className="source demo">
+              <i />
+              Demo data
+            </span>
+            <Button
+              variant="outline"
+              className="connect"
+              onClick={() => setModal("connect")}
+            >
+              Connect Lunch Money
+            </Button>
+          </>
+        )}
+        <Button
+          aria-label="Settings"
+          title="Settings"
+          variant="ghost"
+          size="icon"
+          onClick={() => setModal("settings")}
+        >
+          <Settings2 />
+        </Button>
+      </PaisaHeader>
 
       {views ? (
         <>
